@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Level Up</title>
+<meta name="theme-color" content="#0B0E14">
+<meta name="description" content="Gamification personnelle — XP, niveaux, streak.">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Level Up">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0B0E14;
+  --card:#131826;
+  --card2:#1A2133;
+  --gold:#F0B84B;
+  --gold-dim:rgba(240,184,75,.15);
+  --text:#E8EAF0;
+  --muted:#8B93A7;
+  --danger:#E06060;
+  --radius:16px;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{background:var(--bg)}
+body{
+  background:var(--bg);color:var(--text);
+  font-family:'Inter',system-ui,sans-serif;
+  max-width:520px;margin:0 auto;
+  padding:16px 14px calc(32px + env(safe-area-inset-bottom));
+  min-height:100vh;
+}
+h1,h2,.cat-name,.lvl-tag{font-family:'Space Grotesk',sans-serif}
+.mono{font-family:'IBM Plex Mono',monospace}
+
+/* ---- header ---- */
+header{display:flex;align-items:center;justify-content:space-between;margin:4px 2px 14px}
+header h1{font-size:1.35rem;letter-spacing:.5px}
+header h1 span{color:var(--gold)}
+.streak{
+  font-family:'IBM Plex Mono',monospace;font-size:.9rem;font-weight:600;
+  background:var(--card);border:1px solid var(--gold-dim);
+  padding:6px 12px;border-radius:999px;
+}
+
+/* ---- status card ---- */
+.status-card{
+  background:linear-gradient(160deg,var(--card2),var(--card));
+  border:1px solid rgba(240,184,75,.35);
+  border-radius:var(--radius);
+  padding:20px 18px 18px;margin-bottom:18px;
+  transition:box-shadow .8s ease;
+  position:relative;
+}
+.status-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px}
+.status-label{color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:2px}
+.status-lvl{font-family:'Space Grotesk',sans-serif;font-size:2.1rem;font-weight:700;color:var(--gold);line-height:1.1}
+.status-xp{font-family:'IBM Plex Mono',monospace;font-size:.8rem;color:var(--muted);margin-top:8px;display:flex;justify-content:space-between}
+
+/* ---- xp bars ---- */
+.bar{height:8px;background:rgba(255,255,255,.07);border-radius:99px;overflow:hidden;margin-top:8px}
+.bar>i{display:block;height:100%;background:linear-gradient(90deg,#C98F2B,var(--gold));border-radius:99px;transition:width .45s cubic-bezier(.22,1,.36,1)}
+
+/* ---- penalty banner ---- */
+.banner{
+  display:none;background:rgba(224,96,96,.12);border:1px solid rgba(224,96,96,.4);
+  color:#F0A0A0;border-radius:12px;padding:10px 14px;font-size:.85rem;margin-bottom:16px;
+}
+.banner.show{display:block}
+
+/* ---- category cards ---- */
+.cat-card{
+  background:var(--card);border:1px solid rgba(255,255,255,.06);
+  border-radius:var(--radius);padding:16px;margin-bottom:14px;
+}
+.cat-head{display:flex;align-items:center;gap:10px;margin-bottom:2px}
+.cat-icon{font-size:1.3rem}
+.cat-name{font-size:1.05rem;font-weight:700;flex:1}
+.lvl-tag{
+  font-size:.8rem;font-weight:700;color:var(--gold);
+  background:var(--gold-dim);padding:3px 10px;border-radius:999px;white-space:nowrap;
+}
+.cat-xp{font-family:'IBM Plex Mono',monospace;font-size:.72rem;color:var(--muted);margin-top:6px;text-align:right}
+.tasks{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.task-btn{
+  font-family:'Inter',sans-serif;font-size:.82rem;font-weight:500;
+  background:var(--card2);color:var(--text);
+  border:1px solid rgba(255,255,255,.1);border-radius:10px;
+  padding:9px 12px;cursor:pointer;
+  display:flex;align-items:center;gap:6px;
+  transition:transform .08s ease,background .15s,border-color .15s;
+  user-select:none;
+}
+.task-btn:active{transform:scale(.96)}
+.task-btn .xp{font-family:'IBM Plex Mono',monospace;font-size:.72rem;font-weight:600;color:var(--gold)}
+.task-btn.done{
+  background:var(--gold-dim);border-color:var(--gold);color:var(--gold);
+}
+.task-btn.done::before{content:"✓ "}
+.task-btn .count{
+  font-family:'IBM Plex Mono',monospace;font-size:.7rem;font-weight:600;
+  background:var(--gold);color:#0B0E14;border-radius:999px;padding:1px 7px;
+}
+
+/* ---- journal ---- */
+.journal{margin-top:22px}
+.journal h2{font-size:1rem;color:var(--muted);letter-spacing:1px;text-transform:uppercase;font-size:.8rem;margin-bottom:10px}
+.j-empty{color:var(--muted);font-size:.85rem;padding:14px 2px}
+.j-entry{
+  display:flex;align-items:center;gap:10px;
+  background:var(--card);border:1px solid rgba(255,255,255,.05);
+  border-radius:12px;padding:10px 12px;margin-bottom:8px;font-size:.85rem;
+}
+.j-time{font-family:'IBM Plex Mono',monospace;font-size:.72rem;color:var(--muted);min-width:42px}
+.j-label{flex:1}
+.j-xp{font-family:'IBM Plex Mono',monospace;font-size:.78rem;font-weight:600;color:var(--gold)}
+.j-del{
+  background:none;border:none;color:var(--muted);font-size:1rem;cursor:pointer;
+  padding:4px 6px;border-radius:8px;line-height:1;
+}
+.j-del:active{color:var(--danger);background:rgba(224,96,96,.12)}
+.j-combo{border-color:rgba(240,184,75,.45);background:linear-gradient(90deg,var(--gold-dim),var(--card))}
+
+/* ---- level up overlay ---- */
+.lvlup{
+  position:fixed;inset:0;display:none;align-items:center;justify-content:center;
+  background:rgba(11,14,20,.82);backdrop-filter:blur(3px);z-index:50;
+}
+.lvlup.show{display:flex}
+.lvlup-box{text-align:center;animation:pop .5s cubic-bezier(.18,1.4,.4,1)}
+.lvlup-box .big{
+  font-family:'Space Grotesk',sans-serif;font-size:2.4rem;font-weight:700;color:var(--gold);
+  text-shadow:0 0 30px rgba(240,184,75,.6);
+}
+.lvlup-box .sub{color:var(--text);margin-top:6px;font-size:1rem}
+@keyframes pop{0%{transform:scale(.5);opacity:0}100%{transform:scale(1);opacity:1}}
+
+footer{margin-top:26px;text-align:center;color:var(--muted);font-size:.7rem;font-family:'IBM Plex Mono',monospace}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>LEVEL <span>UP</span></h1>
+  <div class="streak" id="streak">🔥 0</div>
+</header>
+
+<div class="banner" id="banner"></div>
+
+<section class="status-card" id="statusCard">
+  <div class="status-top">
+    <div>
+      <div class="status-label">Niveau global</div>
+      <div class="status-lvl" id="gLvl">Niveau 1</div>
+    </div>
+    <div class="status-label" id="comboBadge"></div>
+  </div>
+  <div class="bar"><i id="gBar" style="width:0%"></i></div>
+  <div class="status-xp"><span id="gProg">0 / 20 XP</span><span id="gTotal">Total : 0 XP</span></div>
+</section>
+
+<main id="cats"></main>
+
+<section class="journal">
+  <h2>Journal du jour</h2>
+  <div id="journal"></div>
+</section>
+
+<footer>Level Up — données stockées localement</footer>
+
+<div class="lvlup" id="lvlup"><div class="lvlup-box">
+  <div class="big" id="lvlupTxt">NIVEAU 2</div>
+  <div class="sub" id="lvlupSub"></div>
+</div></div>
+
+<script>
+/* ==LU-LOGIC-START== */
+const STORAGE_KEY = 'levelup_v1';
+const COMBO_XP = 20;
+
+const CATS = [
+  {id:'phy', icon:'💪', name:'Physique', daily:true, tasks:[
+    {id:'sport',   label:'Sport fait',    xp:15},
+    {id:'pas',     label:'10 000 pas',    xp:15},
+  ]},
+  {id:'int', icon:'🧠', name:'Intelligence', daily:true, tasks:[
+    {id:'lecture', label:'Lecture 30 min', xp:15},
+    {id:'podcast', label:'Podcast 1h',     xp:15},
+  ]},
+  {id:'men', icon:'🧘', name:'Mental', daily:true, tasks:[
+    {id:'lever',   label:'Lever 5h30–6h30',            xp:10},
+    {id:'ecran',   label:'Écran coupé 30 min avant dodo', xp:10},
+    {id:'priere',  label:'15 min prière/méditation',   xp:10},
+  ]},
+  {id:'biz', icon:'💼', name:'Business', daily:false, tasks:[
+    {id:'prospect',label:'5 messages de prospection', xp:15},
+    {id:'relance', label:'Relance prospect',          xp:10},
+    {id:'simu',    label:'Simulation de vente',       xp:20},
+    {id:'devis',   label:'Devis/proposition envoyée', xp:20},
+    {id:'closing', label:'Appel/RDV closing réel',    xp:35},
+    {id:'debrief', label:'Debrief appel raté',        xp:15},
+    {id:'site',    label:'Site client livré',         xp:60},
+    {id:'client',  label:'Client signé',              xp:70},
+  ]},
+  {id:'cod', icon:'🖥️', name:'Coding', daily:false, tasks:[
+    {id:'debug',   label:'Session debug',           xp:15},
+    {id:'tech',    label:'Nouvelle technique testée',xp:15},
+    {id:'skill',   label:'Skill créé/amélioré',     xp:25},
+    {id:'feature', label:'Feature livrée',          xp:30},
+    {id:'bugcrit', label:'Bug critique corrigé',    xp:35},
+    {id:'handoff', label:'Handoff/doc propre',      xp:15},
+    {id:'projet',  label:'Projet bouclé',           xp:60},
+  ]},
+];
+
+function taskDef(catId, taskId){
+  const c = CATS.find(c=>c.id===catId);
+  return c ? c.tasks.find(t=>t.id===taskId) : null;
+}
+
+/* ---- dates (locales) ---- */
+function dateStr(d){
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function addDays(s,n){
+  const [y,m,d] = s.split('-').map(Number);
+  return dateStr(new Date(y, m-1, d+n));
+}
+
+/* ---- niveaux : coût N->N+1 = round(20 * N^1.5) ---- */
+function levelCost(n){ return Math.round(20 * Math.pow(n, 1.5)); }
+function levelFromXP(xp){
+  let level = 1, rem = Math.max(0, xp);
+  while (rem >= levelCost(level)) { rem -= levelCost(level); level++; }
+  return { level, inLevel: rem, needed: levelCost(level) };
+}
+
+/* ---- état ---- */
+function defaultState(){ return { log:[], penalties:[], lastPenaltyDate:null }; }
+function loadState(){
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const s = JSON.parse(raw);
+      return {
+        log: Array.isArray(s.log) ? s.log : [],
+        penalties: Array.isArray(s.penalties) ? s.penalties : [],
+        lastPenaltyDate: s.lastPenaltyDate || null,
+      };
+    }
+  } catch(e) {}
+  return defaultState();
+}
+function saveState(state){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+/* ---- XP dérivés de l'historique ---- */
+function catXP(state, catId){
+  let xp = 0;
+  for (const e of state.log) if (e.cat === catId) xp += e.xp;
+  for (const p of state.penalties) xp -= (p.losses[catId] || 0);
+  return Math.max(0, xp);
+}
+function comboDays(state){
+  const days = {};
+  for (const e of state.log) (days[e.date] = days[e.date] || new Set()).add(e.cat);
+  return Object.keys(days).filter(d => days[d].size === CATS.length);
+}
+function comboXP(state){ return comboDays(state).length * COMBO_XP; }
+function globalXP(state){
+  let t = comboXP(state);
+  for (const c of CATS) t += catXP(state, c.id);
+  return t;
+}
+
+/* ---- streak dérivé des dates du log ---- */
+function activeDates(state){ return new Set(state.log.map(e=>e.date)); }
+function computeStreak(state, today){
+  const act = activeDates(state);
+  let streak = 0;
+  let d = act.has(today) ? today : addDays(today, -1);
+  while (act.has(d)) { streak++; d = addDays(d, -1); }
+  return streak;
+}
+
+/* ---- pénalité : jours entièrement loupés depuis la dernière activité ---- */
+function missedDays(state, today){
+  const act = activeDates(state);
+  if (act.size === 0) return [];
+  const last = [...act].sort().pop();
+  let from = last;
+  if (state.lastPenaltyDate && state.lastPenaltyDate > from) from = state.lastPenaltyDate;
+  const missed = [];
+  for (let d = addDays(from, 1); d < today; d = addDays(d, 1)) {
+    if (!act.has(d)) missed.push(d);
+  }
+  return missed;
+}
+/* -20% de la progression dans le niveau en cours, par catégorie, par jour loupé */
+function applyPenalties(state, today){
+  const missed = missedDays(state, today);
+  for (const day of missed) {
+    const losses = {};
+    for (const c of CATS) {
+      const { inLevel } = levelFromXP(catXP(state, c.id));
+      const loss = Math.round(inLevel * 0.2);
+      if (loss > 0) losses[c.id] = loss;
+    }
+    if (Object.keys(losses).length) state.penalties.push({ date: day, losses });
+  }
+  if (missed.length) state.lastPenaltyDate = addDays(today, -1);
+  return missed.length;
+}
+
+/* ---- mutations ---- */
+function makeId(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+function hasToday(state, catId, taskId, today){
+  return state.log.some(e => e.cat===catId && e.task===taskId && e.date===today);
+}
+function countToday(state, catId, taskId, today){
+  return state.log.filter(e => e.cat===catId && e.task===taskId && e.date===today).length;
+}
+function addEntry(state, catId, taskId, today, ts){
+  const t = taskDef(catId, taskId);
+  if (!t) return null;
+  const e = { id: makeId(), date: today, ts: ts || Date.now(), cat: catId, task: taskId, xp: t.xp };
+  state.log.push(e);
+  return e;
+}
+function removeEntry(state, id){
+  const i = state.log.findIndex(e => e.id === id);
+  if (i >= 0) state.log.splice(i, 1);
+}
+/* tâche quotidienne : 1x/jour max, re-clic = annuler */
+function toggleDaily(state, catId, taskId, today){
+  const i = state.log.findIndex(e => e.cat===catId && e.task===taskId && e.date===today);
+  if (i >= 0) { state.log.splice(i, 1); return false; }
+  addEntry(state, catId, taskId, today);
+  return true;
+}
+/* ==LU-LOGIC-END== */
+
+/* ================= UI ================= */
+let state = loadState();
+const $ = id => document.getElementById(id);
+
+/* pénalité au lancement */
+(function(){
+  const today = dateStr(new Date());
+  const n = applyPenalties(state, today);
+  if (n > 0) {
+    saveState(state);
+    const b = $('banner');
+    b.textContent = '⚠️ ' + n + ' jour' + (n>1?'s':'') + ' sans activité — progression réduite de 20% dans chaque catégorie. Streak remis à zéro.';
+    b.classList.add('show');
+  }
+})();
+
+function snapshotLevels(){
+  const s = { global: levelFromXP(globalXP(state)).level };
+  for (const c of CATS) s[c.id] = levelFromXP(catXP(state, c.id)).level;
+  return s;
+}
+
+function showLevelUp(name, lvl){
+  $('lvlupTxt').textContent = 'NIVEAU ' + lvl;
+  $('lvlupSub').textContent = name;
+  const o = $('lvlup');
+  o.classList.add('show');
+  setTimeout(()=>o.classList.remove('show'), 1600);
+}
+$('lvlup').addEventListener('click', ()=>$('lvlup').classList.remove('show'));
+
+function checkLevelUps(before){
+  const after = snapshotLevels();
+  if (after.global > before.global) { showLevelUp('Niveau global', after.global); return; }
+  for (const c of CATS) {
+    if (after[c.id] > before[c.id]) { showLevelUp(c.icon + ' ' + c.name, after[c.id]); return; }
+  }
+}
+
+function act(fn){
+  const before = snapshotLevels();
+  fn();
+  saveState(state);
+  render();
+  checkLevelUps(before);
+}
+
+function render(){
+  const today = dateStr(new Date());
+
+  /* status global */
+  const gxp = globalXP(state);
+  const g = levelFromXP(gxp);
+  $('gLvl').textContent = 'Niveau ' + g.level;
+  $('gBar').style.width = Math.min(100, g.inLevel / g.needed * 100) + '%';
+  $('gProg').textContent = g.inLevel + ' / ' + g.needed + ' XP';
+  $('gTotal').textContent = 'Total : ' + gxp + ' XP';
+  $('streak').textContent = '🔥 ' + computeStreak(state, today);
+  $('comboBadge').textContent = comboDays(state).includes(today) ? '⭐ COMBO +' + COMBO_XP : '';
+
+  /* halo doré ∝ niveau global */
+  const i1 = Math.min(.65, .08 + g.level * .035);
+  const i2 = Math.min(.35, .03 + g.level * .018);
+  $('statusCard').style.boxShadow =
+    '0 0 ' + (8 + g.level * 3) + 'px rgba(240,184,75,' + i1.toFixed(3) + '),' +
+    '0 0 ' + (24 + g.level * 7) + 'px rgba(240,184,75,' + i2.toFixed(3) + ')';
+
+  /* cartes catégories */
+  const catsEl = $('cats');
+  catsEl.innerHTML = '';
+  for (const c of CATS) {
+    const xp = catXP(state, c.id);
+    const l = levelFromXP(xp);
+    const card = document.createElement('div');
+    card.className = 'cat-card';
+    card.innerHTML =
+      '<div class="cat-head"><span class="cat-icon">' + c.icon + '</span>' +
+      '<span class="cat-name">' + c.name + '</span>' +
+      '<span class="lvl-tag">Niveau ' + l.level + '</span></div>' +
+      '<div class="bar"><i style="width:' + Math.min(100, l.inLevel / l.needed * 100) + '%"></i></div>' +
+      '<div class="cat-xp">' + l.inLevel + ' / ' + l.needed + ' XP — total ' + xp + '</div>' +
+      '<div class="tasks"></div>';
+    const tasksEl = card.querySelector('.tasks');
+    for (const t of c.tasks) {
+      const btn = document.createElement('button');
+      btn.className = 'task-btn';
+      if (c.daily) {
+        const done = hasToday(state, c.id, t.id, today);
+        if (done) btn.classList.add('done');
+        btn.innerHTML = t.label + ' <span class="xp">+' + t.xp + '</span>';
+        btn.onclick = () => act(() => toggleDaily(state, c.id, t.id, dateStr(new Date())));
+      } else {
+        const n = countToday(state, c.id, t.id, today);
+        btn.innerHTML = t.label + ' <span class="xp">+' + t.xp + '</span>' +
+          (n > 0 ? ' <span class="count">×' + n + '</span>' : '');
+        btn.onclick = () => act(() => addEntry(state, c.id, t.id, dateStr(new Date())));
+      }
+      tasksEl.appendChild(btn);
+    }
+    catsEl.appendChild(card);
+  }
+
+  /* journal du jour */
+  const jEl = $('journal');
+  jEl.innerHTML = '';
+  const entries = state.log.filter(e => e.date === today).sort((a,b)=>b.ts-a.ts);
+  if (comboDays(state).includes(today)) {
+    const d = document.createElement('div');
+    d.className = 'j-entry j-combo';
+    d.innerHTML = '<span class="j-time">⭐</span><span class="j-label">Bonus combo — 5 catégories touchées</span><span class="j-xp">+' + COMBO_XP + '</span>';
+    jEl.appendChild(d);
+  }
+  if (!entries.length && !comboDays(state).includes(today)) {
+    jEl.innerHTML = '<div class="j-empty">Rien de loggé aujourd\'hui. Au boulot. 🎯</div>';
+  }
+  for (const e of entries) {
+    const c = CATS.find(x=>x.id===e.cat);
+    const t = taskDef(e.cat, e.task);
+    const time = new Date(e.ts).toTimeString().slice(0,5);
+    const d = document.createElement('div');
+    d.className = 'j-entry';
+    d.innerHTML = '<span class="j-time">' + time + '</span>' +
+      '<span class="j-label">' + (c?c.icon+' ':'') + (t?t.label:e.task) + '</span>' +
+      '<span class="j-xp">+' + e.xp + '</span>';
+    const del = document.createElement('button');
+    del.className = 'j-del'; del.textContent = '✕'; del.title = 'Supprimer';
+    del.onclick = () => act(() => removeEntry(state, e.id));
+    d.appendChild(del);
+    jEl.appendChild(d);
+  }
+}
+
+render();
+
+/* re-render si l'app reste ouverte et que le jour change / retour au premier plan */
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    const n = applyPenalties(state, dateStr(new Date()));
+    if (n) saveState(state);
+    render();
+  }
+});
+
+/* PWA */
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
